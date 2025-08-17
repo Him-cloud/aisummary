@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Meeting Summarizer (Gemini)</title>
+    <style>
+      body {
+        font-family: system-ui, Arial, sans-serif;
+        margin: 16px;
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        display: grid;
+        gap: 12px;
+      }
+      textarea,
+      input,
+      button {
+        padding: 8px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      textarea {
+        min-height: 160px;
+      }
+      .row {
+        display: grid;
+        gap: 6px;
+      }
+      .small {
+        opacity: 0.7;
+        font-size: 0.9rem;
+      }
+      .error {
+        color: #b00020;
+      }
+      #summary {
+        min-height: 280px;
+        white-space: pre-wrap;
+        border: 1px solid #ddd;
+        padding: 8px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>AI Meeting Notes Summarizer</h1>
+
+      <div class="row">
+        <label><b>Upload transcript (.txt)</b></label>
+        <input id="file" type="file" accept="text/plain" />
+      </div>
+
+      <div class="row">
+        <label><b>Or paste transcript</b></label>
+        <textarea
+          id="transcript"
+          placeholder="Paste transcript here..."
+        ></textarea>
+      </div>
+
+      <div class="row">
+        <label><b>Custom instruction / prompt</b></label>
+        <textarea id="prompt">
+Summarize in bullet points with sections: Overview, Key Decisions, Action Items (owner, deadline).</textarea
+        >
+      </div>
+
+      <button id="gen">Generate Summary</button>
+      <div id="status" class="small"></div>
+      <div id="err" class="error"></div>
+
+      <label><b>Editable summary</b></label>
+      <div id="summary" contenteditable="true"></div>
+
+      <p class="small">
+        This basic build uses a server proxy with rate limiting to protect the
+        Gemini API key.
+      </p>
+    </div>
+
+    <script>
+      const fileInput = document.getElementById("file");
+      const transcriptEl = document.getElementById("transcript");
+      const promptEl = document.getElementById("prompt");
+      const genBtn = document.getElementById("gen");
+      const statusEl = document.getElementById("status");
+      const errEl = document.getElementById("err");
+      const summaryEl = document.getElementById("summary");
+
+      fileInput.addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const txt = await f.text();
+        transcriptEl.value = txt;
+      });
+
+      genBtn.addEventListener("click", async () => {
+        errEl.textContent = "";
+        statusEl.textContent = "Generating…";
+        summaryEl.textContent = "";
+
+        const transcript = transcriptEl.value.trim();
+        const prompt = promptEl.value.trim();
+        if (!transcript) {
+          errEl.textContent = "Please provide a transcript.";
+          statusEl.textContent = "";
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/summarize", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ transcript, prompt }),
+          });
+          if (!res.ok) {
+            const t = await res
+              .json()
+              .catch(() => ({ error: "Request failed" }));
+            throw new Error(t.error || "Request failed");
+          }
+          const data = await res.json();
+          summaryEl.textContent = data.summary || "";
+        } catch (e) {
+          errEl.textContent = e.message || "Something went wrong";
+        } finally {
+          statusEl.textContent = "";
+        }
+      });
+    </script>
+  </body>
+</html>
